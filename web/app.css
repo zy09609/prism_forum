@@ -334,6 +334,7 @@ html[data-theme=light] .prose pre{background:#14171c0d}
 .figure:hover{transform:scale(1.012);border-color:var(--hair2)}
 .figure img{display:block;width:100%;opacity:0;transition:opacity .6s}
 .figure.loaded{min-height:0}.figure.loaded img{opacity:1}
+.figcap{display:block;margin-top:10px;text-align:center;font-size:13.5px;color:var(--mute)}
 .figure.failed{display:grid;place-items:center;color:var(--mute);font-size:13.5px;cursor:default;min-height:96px;padding:0 20px;text-align:center;border-style:dashed}
 .figure.failed:hover{transform:none}
 .figure.failed a,.figure.failed button{color:var(--gold-ink)}

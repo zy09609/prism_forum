@@ -93,6 +93,7 @@ function mdInline(raw) {
   s = s.replace(/\[([^\]]+)\]\(\s*([^)\s]+)[^)]*\)/g, (_, text, url) => {
     url = unslash(url);
     if (/\/emoji\/.+\.(gif|png)$/i.test(url)) return keep(`<img class="inline" src="${esc(url)}" alt="${esc(text)}" referrerpolicy="no-referrer">`);
+    if (/^https?:\/\/[^?#]+\.(png|jpe?g|gif|webp)(\?[^#]*)?$/i.test(url)) return keep(imageHTML(url, unslash(text)));
     return keep(linkHTML(url, mdInline(text)));
   });
   s = s.replace(/https?:\/\/(?:\\.|[A-Za-z0-9\-._~:/?#[\]@!$&'*+,;=%])+/g, m => {
@@ -120,7 +121,7 @@ function imageHTML(url, alt) {
   const m = url.match(/\/threads\/(\d+)\/images\/(\d+)/);
   if (m) return `<span class="figure" data-img="/api/image/${m[1]}/${m[2]}" title="点击放大"><img alt="${esc(alt)}"></span>`;
   if (/\/emoji\//.test(url)) return `<img class="inline" src="${esc(url)}" alt="${esc(alt)}" referrerpolicy="no-referrer">`;
-  if (/^https?:\/\//i.test(url)) return `<span class="figure" data-img="${esc(url)}"><img alt="${esc(alt)}" referrerpolicy="no-referrer"></span>`;
+  if (/^https?:\/\//i.test(url)) return `<span class="figure" data-img="${esc(url)}" title="${esc(alt)}"><img alt="${esc(alt)}" referrerpolicy="no-referrer"></span>${alt && !/\.(png|jpe?g|gif|webp)$/i.test(alt) ? `<span class="figcap">${esc(alt)}</span>` : ''}`;
   return '';
 }
 function md(src) {
@@ -937,8 +938,14 @@ document.addEventListener('keydown', e => {
 $('#lightbox').onclick = e => e.currentTarget.classList.remove('open');
 $('#openPalette').onclick = openPalette;
 
-// 悬浮预览（只用列表里已有的摘要，不额外请求）
-const peek = $('#peek'); let peekTimer = 0, peekFor = null;
+// 悬浮预览：先用列表里的摘要；没有摘要（或太短）时，停留片刻再读正文开头（正文有短时缓存）
+const peek = $('#peek'); let peekTimer = 0, peekFor = null, peekXY = { clientX: 0, clientY: 0 };
+const peekText = new Map();
+const goodSnip = t => t && t.snippet && !/^[A-Za-z0-9+/=]{60,}$/.test(t.snippet);
+function plain(mdText) {
+  return String(mdText || '').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/```[\s\S]*?```/g, ' ').replace(/[#>*_`|~-]+/g, ' ').replace(/\\(.)/g, '$1').replace(/\s+/g, ' ').trim();
+}
 function hidePeek() { clearTimeout(peekTimer); peekFor = null; peek.classList.remove('on'); }
 function movePeek(e) {
   const w = 360, h = peek.offsetHeight || 200;
@@ -946,20 +953,37 @@ function movePeek(e) {
   const y = Math.min(innerHeight - h - 14, Math.max(14, e.clientY - 40));
   peek.style.setProperty('--x', x + 'px'); peek.style.setProperty('--y', y + 'px');
 }
+function paintPeek(t, text) {
+  peek.innerHTML = `<h5>${esc(t.title)}</h5><p>${esc(text)}</p><div class="tags">${badges(t)}${(t.topics || []).slice(0, 3).map(x => `<span class="badge line">${esc(x.name)}</span>`).join('')}</div>
+    <div class="meta" style="margin-top:12px"><span class="stat seed"><span class="num">${fmt(t.vote_count)}</span>籽</span><i class="sep"></i><span class="stat"><span class="num">${fmt(t.post_count)}</span>回复</span><i class="sep"></i><span class="stat"><span class="num">${fmt(t.view_count)}</span>阅</span></div>`;
+  peek.classList.add('on'); movePeek(peekXY);
+}
 if (matchMedia('(hover:hover) and (pointer:fine)').matches) {
   view.addEventListener('pointermove', e => {
-    const el = e.target.closest('.row[data-thread]');
-    if (!el) return hidePeek();
+    peekXY = { clientX: e.clientX, clientY: e.clientY };
+    const el = e.target.closest('.row[data-thread], .post[data-thread], .card[data-thread]');
+    if (!el || e.target.closest('button') || document.querySelector('.shelf.dragging')) return hidePeek();
     movePeek(e);
     if (peekFor === el) return;
     hidePeek(); peekFor = el;
-    const t = state.threads.get(el.dataset.thread);
-    if (!t || !t.snippet || /^[A-Za-z0-9+/=]{60,}$/.test(t.snippet)) return;
-    peekTimer = setTimeout(() => {
-      peek.innerHTML = `<h5>${esc(t.title)}</h5><p>${esc(t.snippet)}</p><div class="tags">${badges(t)}${(t.topics || []).slice(0, 3).map(x => `<span class="badge line">${esc(x.name)}</span>`).join('')}</div>
-        <div class="meta" style="margin-top:12px"><span class="stat seed"><span class="num">${fmt(t.vote_count)}</span>籽</span><i class="sep"></i><span class="stat"><span class="num">${fmt(t.post_count)}</span>回复</span><i class="sep"></i><span class="stat"><span class="num">${fmt(t.view_count)}</span>阅</span></div>`;
-      peek.classList.add('on'); movePeek(e);
-    }, 280);
+    const id = el.dataset.thread, t = state.threads.get(id);
+    if (!t) return;
+    const quick = goodSnip(t) && t.snippet.length >= 110 && !el.classList.contains('post');
+    peekTimer = setTimeout(async () => {
+      if (peekFor !== el) return;
+      if (quick) return paintPeek(t, t.snippet);
+      if (t.can_view_content === false) return paintPeek(t, '你的账号看不了这篇的正文。');
+      let text = peekText.get(id);
+      if (!text) {
+        if (goodSnip(t)) paintPeek(t, t.snippet);
+        try {
+          const d = (await call('bbs_thread', { reference: id })).data;
+          text = d.content_markdown == null ? '你的账号看不了这篇的正文。' : [...plain(d.content_markdown)].slice(0, 260).join('') + '…';
+          peekText.set(id, text);
+        } catch (_) { text = goodSnip(t) ? t.snippet : ''; }
+      }
+      if (peekFor === el && text) paintPeek(t, text);
+    }, quick ? 260 : 420);
   });
   view.addEventListener('pointerleave', hidePeek);
   // 玻璃上的高光跟着鼠标走；头条卡片轻微倾斜；背景光有一点视差
