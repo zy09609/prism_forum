@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="prism-token" content="__PRISM_TOKEN__">
+<meta name="color-scheme" content="dark light">
+<title>棱镜 Prism · 量化小论坛</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 4 29 27H3z' fill='none' stroke='%23e6c891' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/chakra-petch-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+<script>
+  (function(){var t=new URLSearchParams(location.search).get('theme')||localStorage.getItem('prism-theme');if(t)document.documentElement.dataset.theme=t;
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('fx')})();
+</script>
+</head>
+<body>
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="grain" aria-hidden="true"></div>
+<div class="spectrum-meter" aria-hidden="true"><span></span></div>
+
+<header class="nav" id="nav">
+  <a class="brand" href="#/" aria-label="棱镜首页">
+    <svg viewBox="0 0 40 40" width="30" height="30" aria-hidden="true">
+      <defs><linearGradient id="spec" x1="0" x2="1"><stop offset="0" stop-color="#ff6b6b"/><stop offset=".25" stop-color="#ffc25c"/><stop offset=".5" stop-color="#6bdc8b"/><stop offset=".75" stop-color="#4fc3f7"/><stop offset="1" stop-color="#a77bff"/></linearGradient></defs>
+      <path d="M20 6 35 32H5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M1 24 15.5 20" stroke="currentColor" stroke-width="1.2" opacity=".7"/>
+      <path d="M24.5 19 39 23.5M24.8 20.4 39 27M25.2 21.8 39 30.5" stroke="url(#spec)" stroke-width="1.3" stroke-linecap="round"/>
+    </svg>
+    <span class="brand-name">棱镜<em>PRISM</em></span>
+  </a>
+  <nav class="tabs" id="tabs" aria-label="主导航">
+    <span class="tab-pill" aria-hidden="true"></span>
+    <a href="#/" data-tab="front">头版</a>
+    <a href="#/feed" data-tab="feed">信息流</a>
+    <a href="#/needs" data-tab="needs">需求广场</a>
+    <a href="#/fav" data-tab="fav">收藏</a>
+  </nav>
+  <div class="nav-end">
+    <button class="search-trigger" id="openPalette" aria-label="搜索">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      <span>搜索帖子</span><kbd>Ctrl K</kbd>
+    </button>
+    <button class="icon-btn" id="themeBtn" aria-label="切换深浅色" title="切换深浅色">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 4.5a7.5 7.5 0 0 0 0 15z" fill="currentColor"/></svg>
+    </button>
+    <span class="account" id="account" title="qc 登录状态"><i></i><b>连接中</b></span>
+  </div>
+</header>
+
+<main id="view" tabindex="-1"></main>
+
+<div id="peek" class="peek" aria-hidden="true"></div>
+
+<section id="reader" class="reader" aria-hidden="true" aria-label="阅读">
+  <div class="reader-backdrop" data-close></div>
+  <div class="reader-sheet" id="readerSheet">
+    <div class="reader-top">
+      <button class="icon-btn" data-close aria-label="关闭阅读 (Esc)" title="关闭 (Esc)">
+        <svg viewBox="0 0 24 24" width="18" height="18"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </button>
+      <div class="reader-crumb" id="readerCrumb"></div>
+      <div class="reader-keys"><kbd>J</kbd><kbd>K</kbd> 切换 <kbd>V</kbd> 投籽 <kbd>F</kbd> 收藏 <kbd>Esc</kbd> 关闭</div>
+    </div>
+    <div class="reader-scroll" id="readerScroll">
+      <div class="reader-grid">
+        <nav class="toc" id="toc" aria-label="目录"></nav>
+        <article class="article" id="article"></article>
+        <aside class="rail" id="rail"></aside>
+      </div>
+    </div>
+    <div class="dock" id="dock"></div>
+  </div>
+</section>
+
+<div id="palette" class="palette" aria-hidden="true">
+  <div class="palette-backdrop" data-close></div>
+  <div class="palette-box glass" role="dialog" aria-label="搜索">
+    <div class="palette-input">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      <input id="paletteInput" type="text" placeholder="搜索帖子、策略、作者关心的话题…" autocomplete="off" spellcheck="false" maxlength="64">
+      <kbd>Esc</kbd>
+    </div>
+    <div class="palette-filters" id="paletteFilters"></div>
+    <div class="palette-results" id="paletteResults"></div>
+  </div>
+</div>
+
+<div id="dialog" class="dialog" aria-hidden="true">
+  <div class="dialog-backdrop" data-close></div>
+  <div class="dialog-box glass" role="dialog" aria-modal="true" id="dialogBox"></div>
+</div>
+
+<div id="pop" class="pop glass" aria-hidden="true"></div>
+<div id="lightbox" class="lightbox" aria-hidden="true"><img alt=""></div>
+<section id="gate" class="gate" aria-hidden="true" aria-label="准备">
+  <div class="gate-box glass" id="gateBox"></div>
+</section>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
