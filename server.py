@@ -218,7 +218,8 @@ def status(recheck=False):
         return out
     names = {t['name'] for t in MCP.tools}
     out['qc'] = {'path': MCP.qc_path, 'version': MCP.server_info.get('version'),
-                 'missing': sorted(CORE_TOOLS - names)}
+                 'missing': sorted(CORE_TOOLS - names),
+                 'unsupported': sorted(n for n in ALLOWED if n not in names and translate(n, {})[0] not in names)}
     if out['qc']['missing']:
         out['stage'] = 'outdated'
         return out
@@ -257,6 +258,31 @@ def tool_json(result):
     return {'ok': False, 'error': {'code': 'empty', 'message': '工具没有返回内容'}}
 
 
+# qc 0.4 起把同类工具合并成「工具 + action」。页面统一用旧名字调用，
+# 这里按本机 qc 实际提供的工具翻译：旧版直接调，新版换成合并后的工具。
+LEGACY = {
+    'bbs_favorite_folders': ('bbs_favorites', {'action': 'folders'}),
+    'bbs_unfavorite': ('bbs_favorite', {'action': 'remove'}),
+    'bbs_delete_comment': ('bbs_comment', {'action': 'delete'}),
+    'bbs_needs_list': ('bbs_needs_read', {'action': 'list'}),
+    'bbs_needs_search': ('bbs_needs_read', {'action': 'search'}),
+    'bbs_needs_show': ('bbs_needs_read', {'action': 'show'}),
+    'bbs_needs_support': ('bbs_needs_write', {'action': 'support'}),
+    'bbs_needs_unsupport': ('bbs_needs_write', {'action': 'unsupport'}),
+    'bbs_needs_create': ('bbs_needs_write', {'action': 'create'}),
+    'bbs_needs_edit': ('bbs_needs_write', {'action': 'edit'}),
+    'bbs_needs_delete': ('bbs_needs_write', {'action': 'delete'}),
+}
+
+
+def translate(name, args):
+    names = {t['name'] for t in MCP.tools}
+    if name in names or name not in LEGACY:
+        return name, args
+    real, extra = LEGACY[name]
+    return real, dict(args, **extra)
+
+
 def call_tool(name, args, fresh=False):
     if name not in ALLOWED:
         return {'ok': False, 'error': {'code': 'not_allowed', 'message': '不支持的工具：%s' % name}}
@@ -276,7 +302,8 @@ def call_tool(name, args, fresh=False):
         if hit is not None:
             return hit
     try:
-        out = tool_json(MCP.call(name, args, timeout=40 if name == 'auth_login_wait' else 60))
+        real, real_args = translate(name, args)
+        out = tool_json(MCP.call(real, real_args, timeout=40 if name == 'auth_login_wait' else 60))
     except Exception as exc:  # noqa: BLE001 - 原样告诉页面
         return {'ok': False, 'error': {'code': 'bridge_error', 'message': str(exc)}}
     if ttl and out.get('ok'):
