@@ -88,6 +88,7 @@ function authorLink(a, fallback = '匿名') {
 function remember(list) { (list || []).forEach(t => { state.threads.set(String(t.id), untitled(t)); if (t.author?.id) users.set(String(t.author.id), t.author.username?.trim() || ''); }); return list || []; }
 
 /* ---------- Markdown（先转义，再排版；不执行任何 HTML）---------- */
+const BS = String.fromCharCode(92);
 const PA = String.fromCharCode(57344), PB = String.fromCharCode(57345), NBSP = String.fromCharCode(160);
 const RE_PUA = new RegExp(`[${PA}${PB}]`, 'g'), RE_HOLD = new RegExp(`${PA}([0-9]+)${PB}`, 'g');
 function mdInline(raw) {
@@ -136,7 +137,7 @@ function md(src) {
   const out = [], blank = l => /^\s*$/.test(l);
   const reList = /^\s*(?:[-*+]|(\d+)[.)])\s+(.*)$/, reHr = /^\s*([-*_])(?:\s*\1){2,}\s*$/, reHead = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
   const reSep = /^\s*\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)*\|?\s*$/, reFence = /^\s*(```|~~~)/;
-  const cells = l => l.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map(c => c.trim());
+  const cells = l => l.trim().replace(/^\|/, '').replace(/\|$/, '').split(BS + '|').join(PA).split('|').map(c => c.split(PA).join(BS + '|').trim());  // 不用后行断言，兼容旧版 Safari
   let i = 0, m;
   while (i < lines.length) {
     const l = lines[i];
