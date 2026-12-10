@@ -19,7 +19,7 @@
 帮我安装并启动「彩虹棱镜」（量化小论坛阅读器，项目主页 https://github.com/zy09609/prism_forum）：
 
 1. 先读项目里的 README.md，按里面的说明操作。
-2. 在我的用户目录下新建 rainbow-prism 文件夹，把项目放进去：优先 git clone https://github.com/zy09609/prism_forum.git ；GitHub 连不上的话，用 quantclass MCP 下载这篇帖子的附件「彩虹棱镜-1.0.0.zip」并解压。
+2. 在我的用户目录下新建 rainbow-prism 文件夹，把项目放进去：优先 git clone https://github.com/zy09609/prism_forum.git ；GitHub 连不上的话，用 quantclass MCP 下载帖子 https://bbs.quantclass.cn/thread/96662 的附件「彩虹棱镜-1.0.0.zip」并解压。
 3. 检查电脑上有没有 Python 3.8 或更新的版本。没有的话告诉我怎么装，等我装好再继续。
 4. 检查有没有官方 qc（量化小论坛的命令行工具）。没有的话按 https://www.quantclass.cn/MCP 的官方命令安装。
 5. 启动前，用两三句话告诉我 server.py 做了什么，确认它只监听本机、只调用官方 qc。
@@ -56,7 +56,7 @@ curl -LsSf https://cdnservice.quantclass.cn/quantclass-cli/install.sh | sh
 
 任选一种：
 
-- 论坛帖子里的压缩包，解压到任意文件夹（路径里有中文也没关系）
+- 论坛发布帖 <https://bbs.quantclass.cn/thread/96662> 的附件，解压到任意文件夹（路径里有中文也没关系）
 - GitHub 页面点 **Code → Download ZIP**
 - 用 git：`git clone https://github.com/zy09609/prism_forum.git`
 
@@ -168,7 +168,7 @@ web/fonts/         数字字体 Chakra Petch（SIL OFL 1.1，许可见 web/fonts
 
 ## 十、反馈
 
-GitHub Issues：<https://github.com/zy09609/prism_forum/issues>，或者在论坛发布帖里留言。
+GitHub Issues：<https://github.com/zy09609/prism_forum/issues>，或者在论坛发布帖 <https://bbs.quantclass.cn/thread/96662> 里留言。
 
 ## 更新记录
 
