@@ -78,7 +78,14 @@ async function batch(calls, fresh = false) {
   return out.results;
 }
 const untitled = t => { if (t && !String(t.title || '').trim()) t.title = t.snippet ? [...t.snippet].slice(0, 26).join('') + '…' : '（无标题）'; return t; };
-function remember(list) { (list || []).forEach(t => state.threads.set(String(t.id), untitled(t))); return list || []; }
+const users = new Map();
+function authorLink(a, fallback = '匿名') {
+  const name = esc(a?.username?.trim() || fallback);
+  if (!a || !a.id) return `<b>${name}</b>`;
+  users.set(String(a.id), a.username?.trim() || '');
+  return `<a class="au" href="#/u/${esc(a.id)}" title="看 TA 的主页">${name}</a>`;
+}
+function remember(list) { (list || []).forEach(t => { state.threads.set(String(t.id), untitled(t)); if (t.author?.id) users.set(String(t.author.id), t.author.username?.trim() || ''); }); return list || []; }
 
 /* ---------- Markdown（先转义，再排版；不执行任何 HTML）---------- */
 const PA = String.fromCharCode(57344), PB = String.fromCharCode(57345), NBSP = String.fromCharCode(160);
@@ -199,8 +206,8 @@ function badges(t) {
   return h;
 }
 function metaHTML(t, opt = {}) {
-  const bits = [`<b>${esc(t.author?.username?.trim() || '匿名')}</b>`, esc(t.category?.name || ''), ago(opt.last ? t.last_posted_at : t.created_at) + (opt.last ? '回复' : '')];
-  if (opt.stats !== false) bits.push(`<span class="stat seed"><span class="num">${fmt(t.vote_count)}</span>籽</span>`, `<span class="stat"><span class="num">${fmt(t.post_count)}</span>回复</span>`, `<span class="stat"><span class="num">${fmt(t.view_count)}</span>阅</span>`);
+  const bits = [opt.noAuthor ? '' : authorLink(t.author), esc(t.category?.name || ''), ago(opt.last ? t.last_posted_at : t.created_at) + (opt.last ? '回复' : '')];
+  if (opt.stats !== false) bits.push(`<span class="stat seed"><span class="num">${fmt(t.vote_count)}</span>籽</span>`, `<span class="stat"><span class="num">${fmt(t.post_count)}</span>回复</span>`, t.view_count == null ? '' : `<span class="stat"><span class="num">${fmt(t.view_count)}</span>阅</span>`);
   return `<div class="meta">${bits.filter(Boolean).join('<i class="sep"></i>')}</div>`;
 }
 function rowHTML(t, i, side, opt = {}) {
@@ -222,7 +229,7 @@ function postHTML(t, i, extra = '') {
     </div>
     <div class="post-side">
       <span class="num">${fmt(t.vote_count)}</span><small>葫芦籽</small>
-      <span class="sub">${fmt(t.post_count)} 回复 · ${fmt(t.view_count)} 阅</span>
+      <span class="sub">${fmt(t.post_count)} 回复${t.view_count == null ? '' : ` · ${fmt(t.view_count)} 阅`}</span>
       ${extra}
     </div>
   </article>`;
@@ -330,7 +337,7 @@ async function front(fresh) {
         <div class="card-top"><span>${esc(t.category?.name || '')}</span><span>${ago(t.created_at)}</span></div>
         <h4>${esc(t.title)}</h4>
         ${t.snippet && !/^[A-Za-z0-9+/=]{60,}$/.test(t.snippet) ? `<p>${esc(t.snippet)}</p>` : ''}
-        <div class="meta"><b>${esc(t.author?.username?.trim() || '')}</b><i class="sep"></i><span class="stat seed"><span class="num">${fmt(t.vote_count)}</span>籽</span><i class="sep"></i><span class="stat"><span class="num">${fmt(t.post_count)}</span>回复</span></div>
+        <div class="meta">${authorLink(t.author, '')}<i class="sep"></i><span class="stat seed"><span class="num">${fmt(t.vote_count)}</span>籽</span><i class="sep"></i><span class="stat"><span class="num">${fmt(t.post_count)}</span>回复</span></div>
       </article>`).join('')}</div>
     <div class="section-head" data-reveal><div><p class="eyebrow"><span class="num">03</span>殿堂</p><h2>籽数最多的帖子</h2></div><p>论坛「最多投籽」排序的前 ${hall.length} 名。</p></div>
     <div class="hall">${hall.map((t, i) => rowHTML(t, i, `${fmt(t.vote_count)}<small>籽</small>`)).join('')}</div>`;
@@ -583,7 +590,7 @@ async function openReader(id) {
     <header data-reveal>
       <p class="eyebrow"><span class="num">#${esc(t.id)}</span>${esc(t.category?.name || '')}</p>
       <h1>${esc(t.title)}</h1>
-      <div class="byline">${avatar(t.author?.username)}<div><b>${esc(t.author?.username?.trim() || '匿名')}</b>
+      <div class="byline">${t.author?.id ? `<a href="#/u/${esc(t.author.id)}" title="看 TA 的主页">${avatar(t.author?.username)}</a>` : avatar(t.author?.username)}<div>${authorLink(t.author)}
         <div class="meta"><span>发布于 ${ago(t.created_at)}</span><i class="sep"></i><span>最后回复 ${ago(t.last_posted_at)}</span></div></div>
         <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">${badges(t)}</span></div>
     </header>
@@ -685,7 +692,7 @@ toc.onclick = e => { const a = e.target.closest('[data-toc]'); if (a) { e.preven
 function floorHTML(p, sub) {
   const mine = state.me && String(p.author?.id) === state.me;
   return `<div class="${sub ? 'sub' : 'floor'}" data-post="${esc(p.id)}">
-    <div class="floor-head">${avatar(p.author?.username, 's')}<b>${esc(p.author?.username?.trim() || '匿名')}</b>${p.reply_to && sub ? `<span>回复 ${esc(p.reply_to.username.trim())}</span>` : ''}<span>${ago(p.created_at)}</span></div>
+    <div class="floor-head">${avatar(p.author?.username, 's')}${authorLink(p.author)}${p.reply_to && sub ? `<span>回复 ${esc(p.reply_to.username.trim())}</span>` : ''}<span>${ago(p.created_at)}</span></div>
     <div class="prose">${md(p.content_markdown)}</div>
     ${sub ? (mine ? `<div class="floor-acts"><button data-delc="${esc(p.id)}">删除</button></div>` : '') : `<div class="floor-acts"><button data-cmt>回复这层</button>${p.comment_count ? `<button data-sub>展开 ${p.comment_count} 条回复</button>` : ''}</div><div class="sub-slot"></div>`}
   </div>`;
@@ -1050,12 +1057,77 @@ addEventListener('keydown', e => {
 });
 
 /* ==========================================================================
+   作者主页（qc 0.4 的 bbs_user：TA 发的帖子 / TA 投过籽的帖子）
+   ========================================================================== */
+let userWatch;
+function userPage(uid) {
+  const u = { action: 'threads', order: 'latest', items: [], next: 0, more: true, busy: false };
+  const name = users.get(uid) || '';
+  view.innerHTML = `
+    <div class="page-head author-head" data-reveal>
+      <div class="author-id">${avatar(name || '?', 'xl')}<div><p class="eyebrow"><span class="num">AUTHOR</span>作者主页</p><h1 id="uName">${esc(name || '作者')}</h1></div></div>
+      <ul class="pulse" id="uPulse"></ul>
+    </div>
+    <div class="toolbar" id="uBar" data-reveal style="--i:1"></div>
+    <div class="feed" id="uList"></div><div class="sentinel" id="uMore"></div>`;
+  if (setup?.qc?.unsupported?.includes('bbs_user')) {
+    $('#uList').innerHTML = `<div class="empty"><h3>作者主页需要 qc 0.4.0 以上</h3><p>你现在的版本是 ${esc(setup.qc.version)}，升级后就能用。</p><p style="margin-top:18px"><button class="btn primary" id="uUpd">怎么升级</button></p></div>`;
+    $('#uUpd').onclick = () => updateDialog(setup);
+    return;
+  }
+  const bar = () => {
+    $('#uBar').innerHTML = chips([['threads', 'TA 发的帖子'], ['voted', 'TA 投过籽的']], u.action, 'data-act')
+      + (u.action === 'threads' ? '<span class="label">排序</span>' + chips([['latest', '最新'], ['votes', '最多籽'], ['replies', '最多评论'], ['replied', '最近回复']], u.order, 'data-order') : '');
+  };
+  const pulse = () => {
+    if (u.action !== 'threads') { $('#uPulse').innerHTML = `<li><span class="num">${u.items.length}${u.more ? '+' : ''}</span><small>投过籽、你也能看的帖子</small></li>`; return; }
+    const seeds = u.items.reduce((a, t) => a + (t.vote_count || 0), 0), ess = u.items.filter(t => t.is_essence).length;
+    $('#uPulse').innerHTML = [[u.items.length + (u.more ? '+' : ''), '篇帖子'], [fmt(seeds) + (u.more ? '+' : ''), '个籽'], [ess + (u.more ? '+' : ''), '篇精华']]
+      .map(([n, l]) => `<li><span class="num">${n}</span><small>${l}</small></li>`).join('');
+  };
+  bar();
+  $('#uBar').onclick = e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    if (b.dataset.act) u.action = b.dataset.act; else u.order = b.dataset.order;
+    bar(); reset();
+  };
+  const reset = () => { u.items = []; u.next = 0; u.more = true; $('#uList').innerHTML = ''; load(); };
+  async function load() {
+    if (u.busy || !u.more || state.view !== 'user') return;
+    u.busy = true;
+    $('#uMore').innerHTML = skeleton(2, 150);
+    const key = u.action + '|' + u.order;
+    try {
+      const out = await call('bbs_user', { user_id: +uid, action: u.action, order: u.action === 'threads' ? u.order : null, limit: 20, offset: u.next || null });
+      if (state.view !== 'user' || key !== u.action + '|' + u.order) return;
+      const list = remember(out.data);
+      if (u.action === 'threads' && list[0]?.author?.username) { const n = list[0].author.username.trim(); $('#uName').textContent = n; users.set(uid, n); const av = $('.author-id .avatar'); if (av) av.outerHTML = avatar(n, 'xl'); }
+      $('#uList').insertAdjacentHTML('beforeend', list.map((t, i) => postHTML(t, i)).join(''));
+      u.items.push(...list);
+      const meta = out.meta?.list || {};
+      u.more = !!meta.has_more && meta.next_offset != null;
+      u.next = meta.next_offset;
+      $('#uMore').textContent = u.more ? '' : (u.items.length ? '到底了' : (u.action === 'threads' ? 'TA 还没有你能看到的帖子' : '没有你能看到的投籽记录'));
+      pulse();
+    } catch (e) {
+      $('#uMore').innerHTML = failHTML(e, true);
+      $('#uMore [data-retry]').onclick = () => { u.busy = false; load(); };
+    } finally { u.busy = false; }
+  }
+  userWatch?.disconnect();
+  userWatch = new IntersectionObserver(en => en[0].isIntersecting && load(), { rootMargin: '600px' });
+  userWatch.observe($('#uMore'));
+  reset();
+}
+
+/* ==========================================================================
    路由
    ========================================================================== */
 const VIEWS = { '/': ['front', front], '/feed': ['feed', feed], '/needs': ['needs', needs], '/fav': ['fav', fav] };
 function show(path) {
-  const [name, fn] = VIEWS[path] || VIEWS['/'];
-  state.view = name; state.viewHash = '#' + (VIEWS[path] ? path : '/');
+  const um = path.match(/^\/u\/(\d+)$/);
+  const [name, fn] = um ? ['user', () => userPage(um[1])] : (VIEWS[path] || VIEWS['/']);
+  state.view = name; state.viewHash = '#' + (um || VIEWS[path] ? path : '/');
   $$('#tabs a').forEach(a => a.setAttribute('aria-current', a.dataset.tab === name));
   movePill(); hidePeek(); scrollTo(0, 0); nav.classList.remove('is-hidden');
   fn();

@@ -37,7 +37,7 @@ READ_TTL = {  # 秒；只在内存
     'bbs_list': 150, 'bbs_search': 150, 'bbs_needs_list': 120, 'bbs_needs_search': 120,
     'bbs_thread': 90, 'bbs_posts': 30, 'bbs_comments': 30, 'bbs_attachments': 300,
     'bbs_favorite_folders': 30, 'bbs_favorites': 30, 'bbs_needs_show': 30,
-    'bbs_vote_status': 20,
+    'bbs_vote_status': 20, 'bbs_user': 150,
 }
 WRITE_TOOLS = {
     'bbs_vote', 'bbs_favorite', 'bbs_favorite_by_name', 'bbs_unfavorite', 'bbs_reply', 'bbs_comment',
