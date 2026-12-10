@@ -1,5 +1,5 @@
 #!/bin/bash
-# 棱镜 Prism · macOS 启动脚本：双击运行（第一次如被拦截，右键 → 打开）
+# 彩虹棱镜 Prism · macOS 启动脚本：双击运行（第一次如被拦截，右键 → 打开）
 cd "$(dirname "$0")" || exit 1
 for PY in python3 /opt/homebrew/bin/python3 /usr/local/bin/python3 /usr/bin/python3; do
   if command -v "$PY" >/dev/null 2>&1 && "$PY" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' >/dev/null 2>&1; then

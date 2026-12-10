@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-title 棱镜 Prism
+title 彩虹棱镜 Prism
 py -3 -c "import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)" >nul 2>nul
 if not errorlevel 1 (
   py -3 -X utf8 server.py %*

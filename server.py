@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-棱镜 Prism · 量化小论坛阅读器（本地）
+彩虹棱镜 Prism · 量化小论坛阅读器（本地）
 
 浏览器 <-> 本机 server.py <-> `qc mcp`（官方 quantclass MCP，stdio）
 - 只用 Python 自带库；只监听 127.0.0.1。
@@ -31,7 +31,7 @@ VERSION = '1.0.0'
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / 'web'
 TOKEN = secrets.token_urlsafe(24)
-DOWNLOAD_DIR = Path.home() / 'Downloads' / '棱镜附件'
+DOWNLOAD_DIR = Path.home() / 'Downloads' / '彩虹棱镜附件'
 
 READ_TTL = {  # 秒；只在内存
     'bbs_list': 150, 'bbs_search': 150, 'bbs_needs_list': 120, 'bbs_needs_search': 120,
@@ -397,7 +397,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    ap = argparse.ArgumentParser(description='棱镜 Prism · 量化小论坛阅读器')
+    ap = argparse.ArgumentParser(description='彩虹棱镜 Prism · 量化小论坛阅读器')
     ap.add_argument('--port', type=int, default=8787)
     ap.add_argument('--no-open', action='store_true', help='不自动打开浏览器')
     opts = ap.parse_args()
@@ -405,16 +405,16 @@ def main():
     try:
         httpd = ThreadingHTTPServer(('127.0.0.1', opts.port), Handler)
     except OSError:
-        print('端口 %d 已被占用，棱镜可能已经在运行，直接打开：%s' % (opts.port, url))
+        print('端口 %d 已被占用，彩虹棱镜可能已经在运行，直接打开：%s' % (opts.port, url))
         if not opts.no_open:
             webbrowser.open(url)
         return 0
     httpd.daemon_threads = True
     if mcp_ready():
-        print('棱镜 %s 已启动：%s   （qc %s，%d 个 MCP 工具；按 Ctrl+C 退出）' % (
+        print('彩虹棱镜 %s 已启动：%s   （qc %s，%d 个 MCP 工具；按 Ctrl+C 退出）' % (
             VERSION, url, MCP.server_info.get('version', '?'), len(MCP.tools)), flush=True)
     else:
-        print('棱镜 %s 已启动：%s   （还没连上 qc：%s，请打开页面按提示操作；按 Ctrl+C 退出）' % (
+        print('彩虹棱镜 %s 已启动：%s   （还没连上 qc：%s，请打开页面按提示操作；按 Ctrl+C 退出）' % (
             VERSION, url, MCP_ERROR), flush=True)
     if not opts.no_open:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()

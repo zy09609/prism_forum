@@ -1,5 +1,5 @@
 /* ==========================================================================
-   棱镜 Prism · 主逻辑
+   彩虹棱镜 Prism · 主逻辑
    工具函数 → 接口 → Markdown → 组件 → 四个页面 → 阅读器 → 搜索面板
    → 对话框/气泡 → 全局交互（悬浮预览、高光、键盘）→ 路由
    所有论坛访问都经本机 server.py 转给官方 quantclass MCP。
@@ -637,7 +637,7 @@ function paintRail(t, files) {
   const va = $('#votersAll'); if (va) va.onclick = () => { $('#voters').classList.add('all'); va.remove(); };
   $$('[data-file]', rail).forEach(b => b.onclick = async () => {
     b.disabled = true; b.textContent = '下载中…';
-    try { const out = await call('bbs_download_attachment', { reference: t.id, attachment_id: b.dataset.file }); toast('已保存到 ' + (out.data?.path || out.data?.saved_path || '下载目录里的「棱镜附件」')); b.textContent = '已下载'; }
+    try { const out = await call('bbs_download_attachment', { reference: t.id, attachment_id: b.dataset.file }); toast('已保存到 ' + (out.data?.path || out.data?.saved_path || '下载目录里的「彩虹棱镜附件」')); b.textContent = '已下载'; }
     catch (e) { toast(e.message, true); b.disabled = false; b.textContent = '下载'; }
   });
 }
@@ -1116,28 +1116,28 @@ function showGate(st) {
   let html;
   if (st.stage === 'missing') {
     const tabs = [['windows', 'Windows'], ['macos', 'macOS']];
-    html = gateHead('01', '先装好官方的 qc', '棱镜通过官方工具 <code>qc</code> 读论坛，用的是你自己的账号和权限。装一次就好，大约两分钟。')
+    html = gateHead('01', '先装好官方的 qc', '彩虹棱镜通过官方工具 <code>qc</code> 读论坛，用的是你自己的账号和权限。装一次就好，大约两分钟。')
       + `<div class="os-tabs">${tabs.map(([k, l]) => `<button class="chip" data-os="${k}" aria-pressed="${k === os}">${l}</button>`).join('')}</div>`
       + tabs.map(([k]) => `<div class="os-pane" data-pane="${k}" ${k === os ? '' : 'hidden'}>${stepsHTML([
         k === 'windows' ? '打开 <b>PowerShell</b>：按 Win 键，输入 PowerShell，回车。' : '打开<b>终端</b>：按 ⌘ 空格，输入「终端」，回车。',
         '粘贴下面这行命令，回车，按提示完成（问线路时国内选 cn）：' + cmdHTML(st.install?.[k] || ''),
-        k === 'windows' ? '装好后回到这里，点下面的按钮。如果仍提示未安装，关掉棱镜窗口重新打开一次。' : '装好后回到这里，点下面的按钮。官方安装脚本目前只支持 Apple 芯片（M1 及以后）的 Mac。',
+        k === 'windows' ? '装好后回到这里，点下面的按钮。如果仍提示未安装，关掉彩虹棱镜窗口重新打开一次。' : '装好后回到这里，点下面的按钮。官方安装脚本目前只支持 Apple 芯片（M1 及以后）的 Mac。',
       ])}</div>`).join('')
       + `<div class="gate-acts">${recheck}<a class="btn" href="${esc(guide)}" target="_blank" rel="noopener">官方接入指南 ↗</a></div>`;
   } else if (st.stage === 'outdated') {
-    html = gateHead('01', '你的 qc 版本有点旧', `当前 qc ${esc(st.qc?.version || '')} 缺少棱镜需要的工具：${esc((st.qc?.missing || []).join('、'))}。升级一下就好。`)
+    html = gateHead('01', '你的 qc 版本有点旧', `当前 qc ${esc(st.qc?.version || '')} 缺少彩虹棱镜需要的工具：${esc((st.qc?.missing || []).join('、'))}。升级一下就好。`)
       + stepsHTML(['打开终端（Windows 用 PowerShell），运行：' + cmdHTML('qc update'), '升级完成后点下面的按钮。'])
       + `<div class="gate-acts">${recheck}</div>`;
   } else if (st.stage === 'login') {
     const unwritable = st.auth && st.auth.credential_store_writable === false;
-    html = gateHead('02', '登录量化小论坛', '棱镜不碰你的密码。登录在论坛官网完成，凭据由官方 qc 保存在你自己的电脑上。')
+    html = gateHead('02', '登录量化小论坛', '彩虹棱镜不碰你的密码。登录在论坛官网完成，凭据由官方 qc 保存在你自己的电脑上。')
       + (unwritable
         ? `<div class="notice">这台电脑的系统凭据库目前不能写入，网页里没法完成登录。请在终端运行下面的命令，按提示登录后回来点「重新检测」。${cmdHTML('qc auth login')}</div><div class="gate-acts">${recheck}</div>`
         : `<div id="loginArea"><div class="gate-acts"><button class="btn primary" id="loginStart">开始登录</button></div></div>
            <details class="alt"><summary>网页登录不成功？</summary><p>在终端（Windows 用 PowerShell）运行下面的命令，按提示登录，再回来点「重新检测」。</p>${cmdHTML('qc auth login')}<div class="gate-acts">${recheck}</div></details>`);
   } else {
     const err = st.error || '';
-    html = gateHead('!', '没能连上本机的 qc', '棱镜找到了 qc，但没能把它启动起来。')
+    html = gateHead('!', '没能连上本机的 qc', '彩虹棱镜找到了 qc，但没能把它启动起来。')
       + `<div class="notice"><code>${esc(err.replace(/^qc_failed: /, ''))}</code></div>`
       + stepsHTML(['在终端运行下面的命令，看看诊断报告里哪一项不正常：' + cmdHTML('qc doctor'), '处理好后点下面的按钮；还是不行就重新运行一次官方安装命令。'])
       + `<div class="gate-acts">${recheck}<a class="btn" href="${esc(guide)}" target="_blank" rel="noopener">官方接入指南 ↗</a></div>`;
@@ -1181,7 +1181,7 @@ async function startLogin() {
       ${stepsHTML([
         url ? `打开授权页：<a href="${esc(url)}" target="_blank" rel="noopener" id="loginUrl">${esc(url)}</a>` : '按照 qc 的提示打开授权页。',
         userCode ? '在授权页填入上面的验证码，<b>勾选「论坛」</b>，点批准。' : '在授权页<b>勾选「论坛」</b>，点批准。',
-        '批准后这里会自动进入棱镜，不用刷新。',
+        '批准后这里会自动进入彩虹棱镜，不用刷新。',
       ])}
       <p class="wait"><i></i><span id="loginWait">等待你在浏览器里批准…</span></p>
     </div>`;
@@ -1203,7 +1203,7 @@ async function startLogin() {
   }
   if (seq !== loginSeq) return;
   const st = await checkSetup(true);
-  if (st.stage === 'ready') toast('登录成功，欢迎来到棱镜');
+  if (st.stage === 'ready') toast('登录成功，欢迎来到彩虹棱镜');
   else if (st.stage === 'login' && Date.now() >= deadline) toast('验证码过期了，请重新开始登录', true);
 }
 $('#account').addEventListener('click', () => { if (setup && setup.stage !== 'ready') showGate(setup); });
