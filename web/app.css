@@ -109,6 +109,8 @@ html[data-theme=light] .spot::after{background:radial-gradient(420px circle at v
 .account{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);padding:0 12px 0 6px;white-space:nowrap}
 .account i{width:8px;height:8px;border-radius:50%;background:var(--faint)}
 .account.ok i{background:var(--ok);box-shadow:0 0 0 4px #7fe0a422}
+.account.upd b{color:var(--gold-ink)}
+.account.upd i{background:var(--gold);box-shadow:0 0 0 4px #e6c89122}
 .account.bad i{background:var(--danger);box-shadow:0 0 0 4px #ff8f8622}
 
 #view{max-width:1440px;margin:auto;padding:118px var(--pad) 120px;outline:0}
@@ -434,6 +436,8 @@ html[data-theme=light] .palette-backdrop,html[data-theme=light] .dialog-backdrop
 .dialog-box h3{font-size:23px;font-weight:600;letter-spacing:-.02em;line-height:1.35;margin-bottom:12px}
 .dialog-box p{color:var(--soft);line-height:1.8}
 .dialog-box .quote{margin:16px 0;padding:14px 18px;border-radius:14px;background:var(--glass);border:1px solid var(--hair);white-space:pre-wrap;max-height:240px;overflow:auto;font-size:15px;color:var(--soft)}
+.dialog-box .steps{margin-top:18px}
+.dialog-box .cmd code{font-family:var(--mono)}
 .dialog-acts{display:flex;justify-content:flex-end;gap:10px;margin-top:26px;flex-wrap:wrap}
 .form{display:grid;gap:14px;margin-top:18px}
 .form label{display:grid;gap:7px;font-size:13px;color:var(--mute);letter-spacing:.06em}

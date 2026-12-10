@@ -1089,15 +1089,42 @@ function paintAccount(st) {
   acc.classList.remove('ok', 'bad');
   if (st.stage === 'ready') {
     acc.classList.add('ok');
-    $('b', acc).textContent = `已连接 · qc ${st.qc.version}`;
-    const latest = st.auth?.latest_version;
-    acc.title = latest && latest !== st.qc.version ? `qc 有新版本 ${latest}，可在终端运行 qc update` : '论坛连接正常';
+    const latest = st.auth?.latest_version, old = newer(latest, st.qc.version);
+    acc.classList.toggle('upd', old);
+    $('b', acc).textContent = old ? `qc ${st.qc.version} · 可升级 ${latest}` : `已连接 · qc ${st.qc.version}`;
+    acc.title = old ? '点击查看怎么升级' : '论坛连接正常';
+    if (old && !sessionStorage.getItem('prism-upd-' + latest)) {
+      sessionStorage.setItem('prism-upd-' + latest, '1');
+      setTimeout(() => toast(`官方 qc 有新版本 ${latest}（你现在是 ${st.qc.version}），点右上角查看怎么升级`), 1500);
+    }
   } else {
     acc.classList.add('bad');
     $('b', acc).textContent = { missing: '未安装 qc', broken: '连接失败', outdated: 'qc 需升级', login: '未登录' }[st.stage] || '未就绪';
     acc.title = '点击查看怎么处理';
   }
 }
+function newer(a, b) {  // a 比 b 新？按数字逐段比较
+  if (!a || !b) return false;
+  const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }
+  return false;
+}
+function updateDialog(st) {
+  const latest = st.auth?.latest_version;
+  openDialog(`<h3>升级官方 qc：${esc(st.qc.version)} → ${esc(latest)}</h3>
+    <p>新版本通常会修问题、加功能。升级不影响登录，也不影响彩虹棱镜里的任何东西。</p>
+    ${stepsHTML(['打开终端（Windows 用 PowerShell，Mac 用「终端」），运行下面的命令，按提示确认：' + cmdHTML('qc update'), '升级完成后点下面的按钮，彩虹棱镜会切换到新版本。'])}
+    <div class="dialog-acts"><button class="btn" data-close>以后再说</button><button class="btn primary" data-upd-done>我升级好了</button></div>`, 'wide');
+  $('[data-upd-done]', dialog).onclick = async e => {
+    e.target.disabled = true; e.target.textContent = '检测中…';
+    const now = await checkSetup(true); closeDialog();
+    if (now.stage === 'ready') toast(newer(now.auth?.latest_version, now.qc.version) ? `还是 ${now.qc.version}，升级好像没有成功` : `已切换到 qc ${now.qc.version}`, newer(now.auth?.latest_version, now.qc.version));
+  };
+}
+dialog.addEventListener('click', async e => {
+  const c = e.target.closest('[data-copy-cmd]');
+  if (c) { try { await navigator.clipboard.writeText(c.dataset.copyCmd); c.textContent = '已复制'; } catch (_) { c.textContent = '请手动复制'; } setTimeout(() => { c.textContent = '复制'; }, 1600); }
+});
 async function checkSetup(recheck) {
   try { setup = await fetchStatus(recheck); }
   catch (e) { setup = { stage: 'down', error: String(e) }; }
@@ -1206,7 +1233,11 @@ async function startLogin() {
   if (st.stage === 'ready') toast('登录成功，欢迎来到彩虹棱镜');
   else if (st.stage === 'login' && Date.now() >= deadline) toast('验证码过期了，请重新开始登录', true);
 }
-$('#account').addEventListener('click', () => { if (setup && setup.stage !== 'ready') showGate(setup); });
+$('#account').addEventListener('click', () => {
+  if (!setup) return;
+  if (setup.stage !== 'ready') return showGate(setup);
+  if (newer(setup.auth?.latest_version, setup.qc.version)) updateDialog(setup);
+});
 
 function startApp() {
   if (appStarted) { state.view = null; route(); return; }
