@@ -85,6 +85,14 @@ function authorLink(a, fallback = '匿名') {
   users.set(String(a.id), a.username?.trim() || '');
   return `<a class="au" href="#/u/${esc(a.id)}" title="看 TA 的主页">${name}</a>`;
 }
+const READ_KEY = 'prism-read';
+let readIds = (() => { try { return JSON.parse(localStorage.getItem(READ_KEY) || '[]'); } catch (_) { return []; } })();
+const isRead = id => readIds.includes(String(id));
+function markRead(id) {
+  id = String(id);
+  readIds = [id, ...readIds.filter(x => x !== id)].slice(0, 600);
+  try { localStorage.setItem(READ_KEY, JSON.stringify(readIds)); } catch (_) { /* 隐私模式等存不了就算了 */ }
+}
 function remember(list) { (list || []).forEach(t => { state.threads.set(String(t.id), untitled(t)); if (t.author?.id) users.set(String(t.author.id), t.author.username?.trim() || ''); }); return list || []; }
 
 /* ---------- Markdown（先转义，再排版；不执行任何 HTML）---------- */
@@ -212,7 +220,7 @@ function metaHTML(t, opt = {}) {
   return `<div class="meta">${bits.filter(Boolean).join('<i class="sep"></i>')}</div>`;
 }
 function rowHTML(t, i, side, opt = {}) {
-  return `<div class="row${t.can_view_content === false ? ' locked' : ''}" data-thread="${t.id}" tabindex="0" role="link">
+  return `<div class="row${t.can_view_content === false ? ' locked' : ''}${isRead(t.id) ? ' read' : ''}" data-thread="${t.id}" tabindex="0" role="link">
     <span class="rank">${String(i + 1).padStart(2, '0')}</span>
     <span class="title">${esc(t.title)}</span>
     <span class="side">${side || ''}</span>
@@ -278,11 +286,14 @@ async function front(fresh) {
   const replied = remember(ok(res[3])), hall = remember(ok(res[4]));
   const seen = new Set(), pool = [...latest, ...replied].filter(t => !seen.has(t.id) && seen.add(t.id));
 
-  // 飙升：籽数 ÷ 发帖后的小时数（对时间略打折，避免刚发 1 小时的帖子独占）
+  // 飙升：籽数 ÷ (发帖小时数 + 2)^1.8（Hacker News 的排序法），越新越容易上去，火帖一天左右让位
   const rising = pool.filter(t => hours(t.created_at) <= 96 && t.vote_count >= 2)
-    .map(t => ({ t, v: t.vote_count / Math.pow(Math.max(hours(t.created_at), 1.5), 0.75) }))
+    .map(t => ({ t, v: t.vote_count / Math.pow(hours(t.created_at) + 2, 1.8) }))
     .sort((a, b) => b.v - a.v).map(x => x.t);
-  const hero = rising[0] || replied[0] || latest[0];
+  // 头条：你还没读过的里面排第一的；都读过了就用第一名
+  const unread = rising.find(t => !isRead(t.id));
+  const hero = unread || rising[0] || replied[0] || latest[0];
+  const skipped = unread && rising[0] && unread.id !== rising[0].id;
   if (!hero) { $('#frontBody').innerHTML = '<div class="empty"><h3>暂时没有帖子</h3></div>'; return; }
   const not = id => t => t.id !== id;
   const hot = replied.filter(t => hours(t.last_posted_at) <= 72).sort((a, b) => b.post_count - a.post_count).filter(not(hero.id)).slice(0, 6);
@@ -304,7 +315,7 @@ async function front(fresh) {
   $('#frontBody').innerHTML = `
     <div class="front-top">
       <article class="hero glass spot" data-thread="${hero.id}" data-reveal tabindex="0">
-        <p class="eyebrow"><span class="num">01</span>头条 · 此刻涨得最快</p>
+        <p class="eyebrow"><span class="num">01</span>${skipped ? '头条 · 你还没读过的里涨得最快' : '头条 · 此刻涨得最快'}</p>
         <h2>${esc(hero.title)}</h2>
         ${hero.snippet ? `<p class="snip">${esc(hero.snippet)}</p>` : ''}
         <div style="margin-top:20px">${metaHTML(hero)}</div>
@@ -314,8 +325,8 @@ async function front(fresh) {
         </div>
       </article>
       <section class="panel glass spot" data-reveal style="--i:1">
-        <div class="panel-head"><h3>飙升</h3><span>籽数 ÷ 发帖时长</span></div>
-        ${list(rising.slice(1, 7), t => `+${fmt(t.vote_count)}<small>${ago(t.created_at).replace('前', '')}</small>`)}
+        <div class="panel-head"><h3>飙升</h3><span>籽数，越新越靠前</span></div>
+        ${list(rising.filter(not(hero.id)).slice(0, 6), t => `+${fmt(t.vote_count)}<small>${ago(t.created_at).replace('前', '')}</small>`)}
       </section>
     </div>
     <div class="front-grid">
@@ -569,6 +580,7 @@ const reader = $('#reader'), article = $('#article'), rail = $('#rail'), toc = $
 let readSeq = 0;
 async function openReader(id) {
   id = String(id);
+  markRead(id);
   const seq = ++readSeq, known = state.threads.get(id);
   reader.classList.add('open'); reader.setAttribute('aria-hidden', 'false');
   document.body.style.overflow = 'hidden';

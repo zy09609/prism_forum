@@ -173,6 +173,8 @@ html[data-theme=light] .spot::after{background:radial-gradient(420px circle at v
 .row .side small{font-family:var(--sans);font-weight:400;font-size:12px;color:var(--mute);margin-left:4px}
 .row .meta{grid-column:2/4;font-size:13px}
 .row.locked .title{color:var(--mute)}
+.row.read .title{color:var(--mute)}
+.row.read:hover .title{color:var(--soft)}
 
 /* --------------------------------------------------------------------------
    头版
