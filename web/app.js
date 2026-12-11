@@ -79,12 +79,11 @@ async function batch(calls, fresh = false) {
 }
 const untitled = t => { if (t && !String(t.title || '').trim()) t.title = t.snippet ? [...t.snippet].slice(0, 26).join('') + '…' : '（无标题）'; return t; };
 const users = new Map();
-function authorLink(a, fallback = '匿名', av = null) {  // av：头像尺寸（'xs' / 's'），不传就只有名字
-  const raw = a?.username?.trim() || fallback, name = esc(raw);
-  const face = av && raw ? avatar(raw, av) : '';
-  if (!a || !a.id) return face ? `<span class="au">${face}<b>${name}</b></span>` : `<b>${name}</b>`;
-  users.set(String(a.id), raw);
-  return `<a class="au${face ? ' with-av' : ''}" href="#/u/${esc(a.id)}" title="看 TA 的主页">${face}<span>${name}</span></a>`;
+function authorLink(a, fallback = '匿名') {
+  const name = esc(a?.username?.trim() || fallback);
+  if (!a || !a.id) return `<b>${name}</b>`;
+  users.set(String(a.id), a.username?.trim() || '');
+  return `<a class="au" href="#/u/${esc(a.id)}" title="看 TA 的主页">${name}</a>`;
 }
 function remember(list) { (list || []).forEach(t => { state.threads.set(String(t.id), untitled(t)); if (t.author?.id) users.set(String(t.author.id), t.author.username?.trim() || ''); }); return list || []; }
 
@@ -208,24 +207,23 @@ function badges(t) {
   return h;
 }
 function metaHTML(t, opt = {}) {
-  const bits = [opt.noAuthor ? '' : authorLink(t.author, '匿名', opt.av === undefined ? 'xs' : opt.av), esc(t.category?.name || ''), ago(opt.last ? t.last_posted_at : t.created_at) + (opt.last ? '回复' : '')];
+  const bits = [opt.noAuthor ? '' : authorLink(t.author), esc(t.category?.name || ''), ago(opt.last ? t.last_posted_at : t.created_at) + (opt.last ? '回复' : '')];
   if (opt.stats !== false) bits.push(`<span class="stat seed"><span class="num">${fmt(t.vote_count)}</span>籽</span>`, `<span class="stat"><span class="num">${fmt(t.post_count)}</span>回复</span>`, t.view_count == null ? '' : `<span class="stat"><span class="num">${fmt(t.view_count)}</span>阅</span>`);
   return `<div class="meta">${bits.filter(Boolean).join('<i class="sep"></i>')}</div>`;
 }
 function rowHTML(t, i, side, opt = {}) {
   return `<div class="row${t.can_view_content === false ? ' locked' : ''}" data-thread="${t.id}" tabindex="0" role="link">
     <span class="rank">${String(i + 1).padStart(2, '0')}</span>
-    ${t.author?.id ? `<a class="row-av" href="#/u/${esc(t.author.id)}" title="${esc(t.author.username?.trim() || '')}">${avatar(t.author.username, 's')}</a>` : `<span class="row-av">${avatar(t.author?.username || '?', 's')}</span>`}
     <span class="title">${esc(t.title)}</span>
     <span class="side">${side || ''}</span>
-    ${metaHTML(t, { stats: false, av: null, ...opt })}
+    ${metaHTML(t, { stats: false, ...opt })}
   </div>`;
 }
 function postHTML(t, i, extra = '') {
   const tags = badges(t) + (t.topics || []).filter(x => !(t.exclusive_labels || []).includes(x.name)).slice(0, 4).map(x => `<span class="badge line">${esc(x.name)}</span>`).join('');
   return `<article class="post glass spot" data-thread="${t.id}" data-reveal style="--i:${Math.min(i, 10)}" tabindex="0">
     <div>
-      ${metaHTML(t, { stats: false, av: 's' })}
+      ${metaHTML(t, { stats: false })}
       <h3>${esc(t.title)}</h3>
       ${t.snippet && !/^[A-Za-z0-9+/=]{60,}$/.test(t.snippet) ? `<p>${esc(t.snippet)}</p>` : ''}
       ${tags ? `<div class="tags">${tags}</div>` : ''}
@@ -340,7 +338,7 @@ async function front(fresh) {
         <div class="card-top"><span>${esc(t.category?.name || '')}</span><span>${ago(t.created_at)}</span></div>
         <h4>${esc(t.title)}</h4>
         ${t.snippet && !/^[A-Za-z0-9+/=]{60,}$/.test(t.snippet) ? `<p>${esc(t.snippet)}</p>` : ''}
-        <div class="meta">${authorLink(t.author, '', 'xs')}<i class="sep"></i><span class="stat seed"><span class="num">${fmt(t.vote_count)}</span>籽</span><i class="sep"></i><span class="stat"><span class="num">${fmt(t.post_count)}</span>回复</span></div>
+        <div class="meta">${authorLink(t.author, '')}<i class="sep"></i><span class="stat seed"><span class="num">${fmt(t.vote_count)}</span>籽</span><i class="sep"></i><span class="stat"><span class="num">${fmt(t.post_count)}</span>回复</span></div>
       </article>`).join('')}</div>
     <div class="section-head" data-reveal><div><p class="eyebrow"><span class="num">03</span>殿堂</p><h2>籽数最多的帖子</h2></div><p>论坛「最多投籽」排序的前 ${hall.length} 名。</p></div>
     <div class="hall">${hall.map((t, i) => rowHTML(t, i, `${fmt(t.vote_count)}<small>籽</small>`)).join('')}</div>`;
