@@ -15,8 +15,10 @@ import argparse
 import base64
 import json
 import os
+import re
 import secrets
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -70,6 +72,17 @@ def find_qc():
     return None
 
 
+def installed_version(path):
+    """qc 是固定路径的启动器，更新后文件时间可能不变。"""
+    try:
+        result = subprocess.run([path, '--version'], capture_output=True, timeout=4,
+                                creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    match = re.search(rb'\b(\d+\.\d+\.\d+)\b', result.stdout or result.stderr)
+    return match.group(1).decode() if result.returncode == 0 and match else None
+
+
 class McpClient:
     """极简 MCP stdio 客户端：一条常驻 `qc mcp`，按 id 分发，可并发调用。"""
 
@@ -81,6 +94,7 @@ class McpClient:
         self.next_id = 0
         self.tools = []
         self.server_info = {}
+        self.active = 0
 
     def _spawn(self):
         # 某些环境里带 CIDR 的 NO_PROXY 会让 qc 报 InvalidURL，子进程里去掉
@@ -132,20 +146,12 @@ class McpClient:
             raise RuntimeError(msg['error'].get('message', 'MCP 错误'))
         return msg.get('result', {})
 
-    def ensure(self):
-        if self.proc is None or self.proc.poll() is not None:
-            with self.lock:
-                dead = self.proc is None or self.proc.poll() is not None
-            if dead:
-                self._spawn()
-
-    def call(self, name, arguments, timeout=60):
-        self.ensure()
-        return self._request('tools/call', {'name': name, 'arguments': arguments}, timeout=timeout)
-
     def close(self):
         if self.proc and self.proc.poll() is None:
-            self.proc.kill()
+            try:
+                self.proc.stdin.close()  # 让启动器下面的 MCP 进程也收到 EOF
+            except OSError:
+                self.proc.kill()
 
 
 class Cache:
@@ -186,33 +192,61 @@ MCP_ERROR = ''
 MCP_LOCK = threading.Lock()
 
 
-def mcp_ready(recheck=False):
+def mcp_call(name, arguments, timeout=60):
+    # 切换版本时让已发出的请求自然结束，尤其不能打断或重发写操作。
+    with MCP_LOCK:
+        client = MCP
+        client.active += 1
+    try:
+        return client._request('tools/call', {'name': name, 'arguments': arguments}, timeout=timeout)
+    finally:
+        with MCP_LOCK:
+            client.active -= 1
+            if client is not MCP and not client.active:
+                client.close()
+
+
+def mcp_ready(recheck=False, check_version=False):
     """确保 qc mcp 在跑；失败时记录原因，返回 bool。"""
     global MCP, MCP_ERROR
     with MCP_LOCK:
-        if recheck and MCP:
-            MCP.close()
-            MCP = None
-        if MCP and MCP.proc and MCP.proc.poll() is None:
+        old = MCP if MCP and MCP.proc.poll() is None else None
+        if old and not (recheck or check_version):
             return True
         path = find_qc()
         if not path:
+            if old:
+                return True
             MCP, MCP_ERROR = None, 'qc_missing'
             return False
+        if old and not recheck:
+            version = installed_version(path)
+            if not version or version == old.server_info.get('version'):
+                return True
+        client = McpClient(path)
         try:
-            client = McpClient(path)
-            client.ensure()
+            client._spawn()
+            if old and not CORE_TOOLS.issubset(t['name'] for t in client.tools):
+                raise RuntimeError('新版 qc 缺少必要工具')
         except Exception as exc:  # noqa: BLE001
+            client.close()
+            if old:
+                print('qc 切换失败，继续使用原连接：%s' % exc, flush=True)
+                return True
             MCP, MCP_ERROR = None, 'qc_failed: %s' % exc
             return False
         MCP, MCP_ERROR = client, ''
+        if old and not old.active:
+            old.close()
+        JSON_CACHE.clear()
+        IMG_CACHE.clear()
         return True
 
 
 def status(recheck=False):
     """给页面的「能不能用」总览：qc 装没装、MCP 起没起、登没登录。"""
     out = {'ok': True, 'app': VERSION, 'platform': sys.platform, 'install': INSTALL, 'qc': None, 'stage': 'ready'}
-    if not mcp_ready(recheck):
+    if not mcp_ready(recheck, check_version=True):
         out['stage'] = 'missing' if MCP_ERROR == 'qc_missing' else 'broken'
         out['error'] = MCP_ERROR
         return out
@@ -224,7 +258,7 @@ def status(recheck=False):
         out['stage'] = 'outdated'
         return out
     try:
-        auth = tool_json(MCP.call('auth_status', {}))
+        auth = tool_json(mcp_call('auth_status', {}))
     except Exception as exc:  # noqa: BLE001
         out['stage'], out['error'] = 'broken', str(exc)
         return out
@@ -303,7 +337,7 @@ def call_tool(name, args, fresh=False):
             return hit
     try:
         real, real_args = translate(name, args)
-        out = tool_json(MCP.call(real, real_args, timeout=40 if name == 'auth_login_wait' else 60))
+        out = tool_json(mcp_call(real, real_args, timeout=40 if name == 'auth_login_wait' else 60))
     except Exception as exc:  # noqa: BLE001 - 原样告诉页面
         return {'ok': False, 'error': {'code': 'bridge_error', 'message': str(exc)}}
     if ttl and out.get('ok'):
@@ -322,7 +356,7 @@ def fetch_image(thread_id, image_id):
         return hit
     if not mcp_ready():
         return ('error', {'code': 'qc_missing', 'message': '没有连上本机的 qc'})
-    result = MCP.call('bbs_thread_image', {'reference': thread_id, 'image_id': image_id}, timeout=90)
+    result = mcp_call('bbs_thread_image', {'reference': thread_id, 'image_id': image_id}, timeout=90)
     for part in result.get('content', []):
         if part.get('type') == 'image':
             out = (part.get('mimeType') or 'image/png', base64.b64decode(part['data']))
@@ -423,6 +457,17 @@ class Handler(BaseHTTPRequestHandler):
         self._send(404, {'ok': False, 'error': {'message': 'not found'}})
 
 
+class PrismServer(ThreadingHTTPServer):
+    # Windows 的 SO_REUSEADDR 允许两个进程同时监听同一地址。
+    if os.name == 'nt':
+        allow_reuse_address = False
+        allow_reuse_port = False
+
+        def server_bind(self):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            super().server_bind()
+
+
 def main():
     ap = argparse.ArgumentParser(description='彩虹棱镜 Prism · 量化小论坛阅读器')
     ap.add_argument('--port', type=int, default=8787)
@@ -430,7 +475,7 @@ def main():
     opts = ap.parse_args()
     url = 'http://127.0.0.1:%d/' % opts.port
     try:
-        httpd = ThreadingHTTPServer(('127.0.0.1', opts.port), Handler)
+        httpd = PrismServer(('127.0.0.1', opts.port), Handler)
     except OSError:
         print('端口 %d 已被占用，彩虹棱镜可能已经在运行，直接打开：%s' % (opts.port, url))
         if not opts.no_open:
